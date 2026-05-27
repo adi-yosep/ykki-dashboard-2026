@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard – School Check-Up YKKI 2026</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{--primary:#1558a8;--pd:#0d3d7a;--accent:#f5a623;--ok:#27ae60;--warn:#f39c12;--danger:#e74c3c;--text:#2c3e50;--muted:#7f8c8d;--bg:#f0f4f8;--white:#fff;--border:#dde3ea;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);}
+.header{background:linear-gradient(135deg,var(--primary),var(--pd));color:#fff;padding:20px 24px;position:relative;}
+.header h1{font-size:1.4em;font-weight:700;}
+.header p{opacity:.85;font-size:.85em;margin-top:4px;}
+.hcross{position:absolute;right:20px;top:50%;transform:translateY(-50%);font-size:2.4em;opacity:.15;}
+.last-update{font-size:.75em;opacity:.7;margin-top:6px;}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;padding:20px;max-width:1200px;margin:0 auto;}
+.s-card{background:var(--white);border-radius:14px;padding:16px 18px;box-shadow:0 2px 12px rgba(0,0,0,.07);}
+.s-card .lbl{font-size:.72em;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+.s-card .val{font-size:1.9em;font-weight:800;margin-top:4px;}
+.s-card .sub{font-size:.76em;color:var(--muted);margin-top:2px;}
+.c-blue{color:var(--primary);}.c-green{color:var(--ok);}.c-orange{color:var(--warn);}.c-red{color:var(--danger);}
+.tabs-wrap{max-width:1200px;margin:0 auto;padding:0 20px;}
+.tabs{display:flex;gap:3px;border-bottom:2px solid var(--border);overflow-x:auto;}
+.tab-btn{padding:10px 15px;border:none;background:none;cursor:pointer;font-size:.83em;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap;transition:all .2s;}
+.tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);}
+.tab-btn:hover{color:var(--text);}
+.panel{display:none;max-width:1200px;margin:0 auto;padding:20px;}
+.panel.active{display:block;}
+.card{background:var(--white);border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.07);padding:20px;margin-bottom:18px;}
+.card h3{font-size:.97em;font-weight:700;margin-bottom:14px;color:var(--pd);}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+@media(max-width:720px){.two-col{grid-template-columns:1fr;}}
+.chart-wrap{position:relative;height:300px;}
+select.ctrl{width:100%;padding:10px 14px;border:2px solid var(--border);border-radius:10px;font-size:.9em;background:var(--white);cursor:pointer;margin-bottom:14px;}
+select.ctrl:focus{outline:none;border-color:var(--primary);}
+table{width:100%;border-collapse:collapse;font-size:.83em;}
+th{background:#f8fafc;color:var(--muted);font-weight:600;padding:9px 11px;text-align:left;border-bottom:2px solid var(--border);white-space:nowrap;}
+td{padding:8px 11px;border-bottom:1px solid #f0f3f7;vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:#f8faff;}
+.rank-num{font-weight:800;color:var(--primary);}
+.score-badge{display:inline-block;padding:2px 9px;border-radius:20px;font-weight:700;font-size:.88em;}
+.score-na{background:#f3f4f6;color:#9ca3af;}
+.score-1{background:#fee2e2;color:#dc2626;}
+.score-2{background:#fef3c7;color:#b45309;}
+.score-3{background:#fefce8;color:#854d0e;}
+.score-4{background:#dcfce7;color:#166534;}
+.score-5{background:#d1fae5;color:#065f46;}
+.st-cell{display:inline-block;padding:4px 8px;border-radius:6px;font-weight:700;font-size:.8em;text-align:center;min-width:44px;}
+.st-done{background:#d1fae5;color:#065f46;}
+.st-partial{background:#fef3c7;color:#92400e;}
+.st-empty{background:#fee2e2;color:#991b1b;}
+.st-na{background:#f3f4f6;color:#9ca3af;}
+.heatmap-wrap{overflow-x:auto;}
+.hm-table{border-collapse:collapse;font-size:.78em;min-width:680px;}
+.hm-table th{padding:8px 10px;background:#f8fafc;font-weight:600;border:1px solid var(--border);}
+.hm-table td{padding:7px 10px;border:1px solid var(--border);text-align:center;font-weight:700;min-width:68px;}
+.hm-branch{text-align:left!important;font-weight:600;min-width:150px;white-space:nowrap;}
+.insight-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px;}
+@media(max-width:600px){.insight-grid{grid-template-columns:1fr;}}
+.ib{border-radius:12px;padding:16px;}
+.ib .ilbl{font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;}
+.ib .ival{font-size:1.15em;font-weight:800;}
+.ib .isub{font-size:.8em;margin-top:4px;}
+.ib-green{background:#d1fae5;color:#065f46;}.ib-red{background:#fee2e2;color:#991b1b;}
+.ib-blue{background:#dbeafe;color:#1e40af;}.ib-yellow{background:#fef3c7;color:#92400e;}
+.rec-list{list-style:none;}
+.rec-list li{padding:10px 0;border-bottom:1px solid #f0f3f7;font-size:.86em;display:flex;gap:10px;align-items:flex-start;}
+.rec-list li:last-child{border-bottom:none;}
+.rec-num{background:var(--primary);color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:.78em;font-weight:700;flex-shrink:0;margin-top:1px;}
+.loading{text-align:center;padding:50px 20px;color:var(--muted);}
+.spin{width:36px;height:36px;border:4px solid #e2e8f0;border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.btn-export{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;background:var(--ok);color:#fff;border:none;border-radius:10px;font-size:.88em;font-weight:700;cursor:pointer;transition:opacity .2s;margin-right:10px;margin-bottom:10px;}
+.btn-export:hover{opacity:.88;}
+.btn-export.blue{background:var(--primary);}
+.empty{text-align:center;padding:36px 20px;color:var(--muted);font-size:.9em;}
+.legend-row{display:flex;gap:12px;flex-wrap:wrap;font-size:.78em;margin-bottom:12px;}
+.legend-dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:middle;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📊 Dashboard School Check-Up YKKI 2026</h1>
+  <p>Analitik real-time · 29 Cabang Sekolah Kristen Kalam Kudus</p>
+  <div class="last-update" id="lastUpdate">Menghubungkan ke database...</div>
+  <span class="hcross">✞</span>
+</div>
+
+<div class="summary-grid">
+  <div class="s-card"><div class="lbl">Total Respons</div><div class="val c-blue" id="sc-total">–</div><div class="sub">dari <span id="sc-expected">–</span> peserta</div></div>
+  <div class="s-card"><div class="lbl">Tingkat Pengisian</div><div class="val c-green" id="sc-pct">–</div><div class="sub" id="sc-pct-sub">–</div></div>
+  <div class="s-card"><div class="lbl">Cabang Aktif</div><div class="val c-orange" id="sc-branches">–</div><div class="sub">dari 29 cabang</div></div>
+  <div class="s-card"><div class="lbl">Rata-Rata Overall</div><div class="val c-blue" id="sc-avg">–</div><div class="sub">skala 1 – 5</div></div>
+  <div class="s-card"><div class="lbl">Dimensi Terkuat</div><div class="val c-green" id="sc-best" style="font-size:.95em;padding-top:6px">–</div><div class="sub" id="sc-best-s">–</div></div>
+  <div class="s-card"><div class="lbl">Dimensi Terlemah</div><div class="val c-red" id="sc-worst" style="font-size:.95em;padding-top:6px">–</div><div class="sub" id="sc-worst-s">–</div></div>
+</div>
+
+<div class="tabs-wrap">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="overview"   onclick="switchTab(this)">📈 Ringkasan</button>
+    <button class="tab-btn"        data-tab="branch"     onclick="switchTab(this)">🏫 Per Cabang</button>
+    <button class="tab-btn"        data-tab="jabatan"    onclick="switchTab(this)">💼 Per Jabatan</button>
+    <button class="tab-btn"        data-tab="ranking"    onclick="switchTab(this)">🏆 Ranking</button>
+    <button class="tab-btn"        data-tab="heatmap"    onclick="switchTab(this)">🗺️ Heatmap</button>
+    <button class="tab-btn"        data-tab="status"     onclick="switchTab(this)">✅ Status</button>
+    <button class="tab-btn"        data-tab="export"     onclick="switchTab(this)">📥 Export</button>
+  </div>
+</div>
+
+<!-- OVERVIEW -->
+<div class="panel active" id="panel-overview">
+  <div class="insight-grid">
+    <div class="ib ib-green"><div class="ilbl">💪 Dimensi Terkuat</div><div class="ival" id="ib-sv">–</div><div class="isub" id="ib-ss">–</div></div>
+    <div class="ib ib-red"><div class="ilbl">⚠️ Dimensi Terlemah – Prioritas</div><div class="ival" id="ib-wv">–</div><div class="isub" id="ib-ws">–</div></div>
+    <div class="ib ib-blue"><div class="ilbl">🏆 Cabang Terbaik</div><div class="ival" id="ib-tv">–</div><div class="isub" id="ib-ts">–</div></div>
+    <div class="ib ib-yellow"><div class="ilbl">📋 Cabang Perlu Perhatian</div><div class="ival" id="ib-lv">–</div><div class="isub" id="ib-ls">–</div></div>
+  </div>
+  <div class="two-col">
+    <div class="card"><h3>🕸️ Radar Chart – 7 Dimensi (Semua Cabang)</h3><div class="chart-wrap"><canvas id="radarAll"></canvas></div></div>
+    <div class="card"><h3>📊 Rata-Rata per Dimensi</h3><div class="chart-wrap"><canvas id="barDims"></canvas></div></div>
+  </div>
+  <div class="card"><h3>📋 Rekomendasi Prioritas</h3><ul class="rec-list" id="recList"><li class="empty">Memuat...</li></ul></div>
+</div>
+
+<!-- PER CABANG -->
+<div class="panel" id="panel-branch">
+  <select class="ctrl" id="branchSelect" onchange="renderBranchTab()"><option value="">-- Pilih Cabang --</option></select>
+  <div id="branchContent"><div class="empty">Pilih cabang untuk melihat analitik.</div></div>
+</div>
+
+<!-- PER JABATAN -->
+<div class="panel" id="panel-jabatan">
+  <select class="ctrl" id="jabatanSelect" onchange="renderJabatanTab()"><option value="">-- Pilih Jabatan --</option></select>
+  <div id="jabatanContent"><div class="empty">Pilih jabatan untuk melihat analitik.</div></div>
+</div>
+
+<!-- RANKING -->
+<div class="panel" id="panel-ranking">
+  <div class="card"><h3>🏆 Ranking 29 Cabang – Rata-Rata Keseluruhan</h3><div id="rankingContent"><div class="loading"><div class="spin"></div>Memuat...</div></div></div>
+</div>
+
+<!-- HEATMAP -->
+<div class="panel" id="panel-heatmap">
+  <div class="card">
+    <h3>🗺️ Heatmap – Skor per Cabang × Dimensi</h3>
+    <div class="legend-row">
+      <span><span class="legend-dot" style="background:#fca5a5"></span>Rendah (1–2.5)</span>
+      <span><span class="legend-dot" style="background:#fef08a"></span>Cukup (2.5–3.5)</span>
+      <span><span class="legend-dot" style="background:#6ee7b7"></span>Baik (3.5–5)</span>
+    </div>
+    <div class="heatmap-wrap" id="heatmapContent"><div class="loading"><div class="spin"></div>Memuat...</div></div>
+  </div>
+</div>
+
+<!-- STATUS -->
+<div class="panel" id="panel-status">
+  <div class="card">
+    <h3>✅ Status Pengisian – Per Cabang &amp; Jabatan</h3>
+    <div class="legend-row">
+      <span><span class="st-cell st-done" style="min-width:auto;padding:2px 8px">✓ Lengkap</span></span>&nbsp;
+      <span><span class="st-cell st-partial" style="min-width:auto;padding:2px 8px">◑ Sebagian</span></span>&nbsp;
+      <span><span class="st-cell st-empty" style="min-width:auto;padding:2px 8px">○ Belum</span></span>&nbsp;
+      <span><span class="st-cell st-na" style="min-width:auto;padding:2px 8px">– N/A</span></span>
+    </div>
+    <div style="overflow-x:auto" id="statusContent"><div class="loading"><div class="spin"></div>Memuat...</div></div>
+  </div>
+</div>
+
+<!-- EXPORT -->
+<div class="panel" id="panel-export">
+  <div class="card">
+    <h3>📥 Export Data</h3>
+    <p style="font-size:.86em;color:var(--muted);margin-bottom:16px">Download data dalam format CSV (kompatibel Excel, UTF-8).</p>
+    <button class="btn-export" onclick="exportAllCSV()">📄 Semua Respons (CSV)</button>
+    <button class="btn-export blue" onclick="exportSummaryCSV()">📊 Ringkasan per Cabang (CSV)</button>
+    <div id="exportInfo" style="margin-top:12px;font-size:.84em;color:var(--muted)"></div>
+  </div>
+  <div class="card"><h3>ℹ️ Info Dataset</h3><div id="datasetInfo"><div class="loading"><div class="spin"></div></div></div></div>
+</div>
+
+<script>
+// ── Firebase ──────────────────────────────────────────────────────
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyCBQ1WDbJ9HRCieM7KbRAmgs4JWdN-ogSM",
+  authDomain:        "ykki-schoolcheck-2026.firebaseapp.com",
+  databaseURL:       "https://ykki-schoolcheck-2026-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "ykki-schoolcheck-2026",
+  storageBucket:     "ykki-schoolcheck-2026.firebasestorage.app",
+  messagingSenderId: "718845888037",
+  appId:             "1:718845888037:web:a9fe63b476d325bba561cc"
+};
+
+// ── Jabatan ───────────────────────────────────────────────────────
+const JABATAN_LIST = [
+  { key:"BPC",    label:"Badan Pengurus Cabang" },
+  { key:"DirPel", label:"Direktur Pelaksana" },
+  { key:"KB_TK",  label:"Kepala Sekolah KB/TK" },
+  { key:"SD",     label:"Kepala Sekolah SD" },
+  { key:"SMP",    label:"Kepala Sekolah SMP" },
+  { key:"SMA",    label:"Kepala Sekolah SMA" },
+];
+const JAB_KEYS  = JABATAN_LIST.map(j=>j.key);
+const JAB_LABEL = Object.fromEntries(JABATAN_LIST.map(j=>[j.key,j.label]));
+const JAB_SHORT = {BPC:"BPC",DirPel:"DirPel",KB_TK:"KS KB/TK",SD:"KS SD",SMP:"KS SMP",SMA:"KS SMA"};
+
+// ── Participants ──────────────────────────────────────────────────
+const PARTICIPANTS = {
+  "SKKK Cabang Malang":          {BPC:9,DirPel:1,KB_TK:3,SD:3,SMP:2,SMA:2},
+  "SKKK Cabang Ambon":           {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Solo":            {BPC:9,DirPel:1,KB_TK:1,SD:2,SMP:1,SMA:1},
+  "SKKK Cabang Surabaya":        {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Pematangsiantar": {BPC:9,DirPel:1,KB_TK:2,SD:2,SMP:1,SMA:1},
+  "SKKK Cabang Palopo":          {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:0,SMA:0},
+  "SKKK Cabang Timika":          {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Sentani":         {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:0},
+  "SKKK Cabang Jakarta":         {BPC:9,DirPel:1,KB_TK:5,SD:5,SMP:3,SMA:2},
+  "SKKK Cabang Sorong":          {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Makassar":        {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:0},
+  "SKKK Cabang Medan":           {BPC:9,DirPel:1,KB_TK:2,SD:2,SMP:2,SMA:1},
+  "SKKK Cabang Jayapura":        {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Bandung":         {BPC:9,DirPel:1,KB_TK:3,SD:3,SMP:2,SMA:1},
+  "SKKK Cabang Kotaraja":        {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:0},
+  "SKKK Cabang Blitar":          {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:0,SMA:0},
+  "SKKK Cabang Pontianak":       {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Bali":            {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Pekanbaru":       {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Batam":           {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:0},
+  "SKKK Cabang Keerom":          {BPC:9,DirPel:1,KB_TK:3,SD:0,SMP:0,SMA:0},
+  "SKKK Cabang Selatpanjang":    {BPC:9,DirPel:1,KB_TK:2,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Yogyakarta":      {BPC:9,DirPel:1,KB_TK:2,SD:1,SMP:1,SMA:0},
+  "SKKK Cabang Dumai":           {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:0},
+  "SKKK Cabang Padang":          {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Merauke":         {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:1},
+  "SKKK Cabang Sibolga":         {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:0,SMA:0},
+  "SKKK Cabang Bone":            {BPC:9,DirPel:1,KB_TK:1,SD:1,SMP:1,SMA:0},
+  "SKKK Cabang Bengkalis":       {BPC:0,DirPel:0,KB_TK:1,SD:0,SMP:0,SMA:0},
+};
+const BRANCH_NAMES = Object.keys(PARTICIPANTS).sort();
+
+// ── Dimensions & question keys ────────────────────────────────────
+const DIMS = [
+  {id:"d1",name:"Leadership",    color:"rgba(21,88,168,.85)",  bg:"rgba(21,88,168,.12)"},
+  {id:"d2",name:"Strategy",      color:"rgba(124,58,237,.85)", bg:"rgba(124,58,237,.12)"},
+  {id:"d3",name:"Operational",   color:"rgba(194,65,12,.85)",  bg:"rgba(194,65,12,.12)"},
+  {id:"d4",name:"Human Resource",color:"rgba(15,118,110,.85)", bg:"rgba(15,118,110,.12)"},
+  {id:"d5",name:"Learning",      color:"rgba(67,56,202,.85)",  bg:"rgba(67,56,202,.12)"},
+  {id:"d6",name:"Loyalty",       color:"rgba(190,24,93,.85)",  bg:"rgba(190,24,93,.12)"},
+  {id:"d7",name:"Performance",   color:"rgba(180,83,9,.85)",   bg:"rgba(180,83,9,.12)"},
+];
+// D1-D5: 3 subs × 3 questions = 9 keys each
+// D6-D7: 3 subs × 1 question  = 3 keys each
+const DIM_KEYS = {};
+DIMS.forEach(d=>{
+  const big=!['d6','d7'].includes(d.id);
+  const keys=[];
+  for(let si=0;si<3;si++) for(let qi=0;qi<(big?3:1);qi++) keys.push(`${d.id}_${si}_${qi}`);
+  DIM_KEYS[d.id]=keys;
+});
+const ALL_Q_KEYS = DIMS.flatMap(d=>DIM_KEYS[d.id]);
+
+// ── State ─────────────────────────────────────────────────────────
+let allResponses = [];
+const charts = {};
+
+// ── Score helpers ─────────────────────────────────────────────────
+function dimScores(resp){
+  const out={};
+  DIMS.forEach(d=>{
+    const vals=DIM_KEYS[d.id].map(k=>+resp[k]).filter(v=>v>=1&&v<=5);
+    out[d.id]=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+  });
+  return out;
+}
+function overallScore(ds){
+  const v=Object.values(ds).filter(x=>x!==null);
+  return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
+}
+function avgDimArr(responses){
+  if(!responses.length) return null;
+  const tot={},cnt={};
+  DIMS.forEach(d=>{tot[d.id]=0;cnt[d.id]=0;});
+  responses.forEach(r=>{
+    const ds=dimScores(r);
+    DIMS.forEach(d=>{if(ds[d.id]!==null){tot[d.id]+=ds[d.id];cnt[d.id]++;}});
+  });
+  const avg={};
+  DIMS.forEach(d=>{avg[d.id]=cnt[d.id]>0?tot[d.id]/cnt[d.id]:null;});
+  return avg;
+}
+function fmt(v){return v!==null&&v!==undefined?(+v).toFixed(2):'–';}
+function scoreCls(v){
+  if(v===null||v===undefined)return 'score-na';
+  if(v<2.0)return 'score-1'; if(v<2.8)return 'score-2';
+  if(v<3.5)return 'score-3'; if(v<4.3)return 'score-4'; return 'score-5';
+}
+function hmColor(v){
+  if(v===null)return '#f3f4f6';
+  if(v<2.0)return '#fca5a5'; if(v<2.5)return '#fcd34d'; if(v<3.0)return '#fef08a';
+  if(v<3.5)return '#d9f99d'; if(v<4.0)return '#86efac'; if(v<4.5)return '#6ee7b7'; return '#34d399';
+}
+function hmText(v){return(!v||v<3.0)?'#7f1d1d':'#064e3b';}
+function setTxt(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
+function destroyChart(id){
+  try{const ex=Chart.getChart(document.getElementById(id));if(ex)ex.destroy();}catch(e){}
+  if(charts[id]){try{charts[id].destroy();}catch(e){}delete charts[id];}
+}
+
+// ── Firebase init ─────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  const bSel=document.getElementById('branchSelect');
+  BRANCH_NAMES.forEach(b=>{const o=document.createElement('option');o.value=b;o.textContent=b.replace('SKKK Cabang ','');bSel.appendChild(o);});
+  const jSel=document.getElementById('jabatanSelect');
+  JABATAN_LIST.forEach(j=>{const o=document.createElement('option');o.value=j.key;o.textContent=j.label;jSel.appendChild(o);});
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    firebase.database().ref('responses').on('value',snap=>{
+      allResponses=Object.values(snap.val()||{});
+      const now=new Date().toLocaleString('id-ID');
+      document.getElementById('lastUpdate').textContent=`Diperbarui: ${now} · ${allResponses.length} respons`;
+      updateSummaryCards();
+      refreshActive();
+    });
+  }catch(e){
+    document.getElementById('lastUpdate').textContent='Gagal terhubung – periksa konfigurasi Firebase';
+  }
+});
+
+// ── Tab switching ─────────────────────────────────────────────────
+function switchTab(btn){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+  refreshActive();
+}
+function activeTabId(){const b=document.querySelector('.tab-btn.active');return b?b.dataset.tab:'overview';}
+function refreshActive(){
+  const t=activeTabId();
+  if(t==='overview') renderOverview();
+  if(t==='ranking')  renderRanking();
+  if(t==='heatmap')  renderHeatmap();
+  if(t==='status')   renderStatus();
+  if(t==='export')   renderExportInfo();
+  if(t==='branch'  && document.getElementById('branchSelect').value)  renderBranchTab();
+  if(t==='jabatan' && document.getElementById('jabatanSelect').value) renderJabatanTab();
+}
+
+// ── Summary cards ─────────────────────────────────────────────────
+function updateSummaryCards(){
+  const totalExp=BRANCH_NAMES.reduce((s,b)=>s+JAB_KEYS.reduce((ss,k)=>ss+(PARTICIPANTS[b][k]||0),0),0);
+  const total=allResponses.length;
+  const pct=totalExp>0?Math.round(total/totalExp*100):0;
+  const activeBr=new Set(allResponses.map(r=>r.branch)).size;
+  const allAvg=avgDimArr(allResponses);
+  const ovr=allAvg?overallScore(allAvg):null;
+  let best=null,worst=null,bScore=-1,wScore=99;
+  if(allAvg)DIMS.forEach(d=>{
+    if(allAvg[d.id]!==null){
+      if(allAvg[d.id]>bScore){bScore=allAvg[d.id];best=d;}
+      if(allAvg[d.id]<wScore){wScore=allAvg[d.id];worst=d;}
+    }
+  });
+  setTxt('sc-total',total);setTxt('sc-expected',totalExp);
+  setTxt('sc-pct',pct+'%');setTxt('sc-pct-sub',`${total} dari ${totalExp} pengisian`);
+  setTxt('sc-branches',activeBr);
+  setTxt('sc-avg',ovr!==null?ovr.toFixed(2):'–');
+  setTxt('sc-best',best?best.name:'–');setTxt('sc-best-s',best?`Skor: ${fmt(bScore)}`:'–');
+  setTxt('sc-worst',worst?worst.name:'–');setTxt('sc-worst-s',worst?`Skor: ${fmt(wScore)}`:'–');
+}
+
+// ── Overview ──────────────────────────────────────────────────────
+function renderOverview(){
+  if(!allResponses.length){
+    ['ib-sv','ib-wv','ib-tv','ib-lv'].forEach(id=>setTxt(id,'Belum ada data'));
+    document.getElementById('recList').innerHTML='<li class="empty">Belum ada data respons.</li>';
+    return;
+  }
+  const allAvg=avgDimArr(allResponses);
+  const dimsSorted=DIMS.filter(d=>allAvg[d.id]!==null).map(d=>({...d,score:allAvg[d.id]})).sort((a,b)=>b.score-a.score);
+  const str=dimsSorted[0],wk=dimsSorted[dimsSorted.length-1];
+  const brRanked=BRANCH_NAMES.map(b=>{
+    const rs=allResponses.filter(r=>r.branch===b);
+    const av=rs.length?avgDimArr(rs):null;
+    return{b,score:av?overallScore(av):null};
+  }).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
+  const top=brRanked[0],low=brRanked[brRanked.length-1];
+  setTxt('ib-sv',str?str.name:'–');setTxt('ib-ss',str?`Rata-rata: ${fmt(str.score)} / 5.00`:'');
+  setTxt('ib-wv',wk?wk.name:'–');setTxt('ib-ws',wk?`Rata-rata: ${fmt(wk.score)} – butuh perhatian segera`:'');
+  setTxt('ib-tv',top?top.b.replace('SKKK Cabang ',''):'–');setTxt('ib-ts',top?`Skor: ${fmt(top.score)} / 5.00`:'');
+  setTxt('ib-lv',low?low.b.replace('SKKK Cabang ',''):'–');setTxt('ib-ls',low?`Skor: ${fmt(low.score)} / 5.00`:'');
+
+  destroyChart('radarAll');
+  charts['radarAll']=new Chart(document.getElementById('radarAll'),{
+    type:'radar',
+    data:{labels:DIMS.map(d=>d.name),datasets:[{label:'Rata-Rata',data:DIMS.map(d=>allAvg[d.id]!==null?+allAvg[d.id].toFixed(2):0),backgroundColor:'rgba(21,88,168,.15)',borderColor:'rgba(21,88,168,.9)',borderWidth:2,pointBackgroundColor:'rgba(21,88,168,.9)'}]},
+    options:{scales:{r:{min:0,max:5,ticks:{stepSize:1,font:{size:10}},pointLabels:{font:{size:11}}}},plugins:{legend:{display:false}}}
+  });
+  destroyChart('barDims');
+  charts['barDims']=new Chart(document.getElementById('barDims'),{
+    type:'bar',
+    data:{labels:DIMS.map(d=>d.name),datasets:[{label:'Skor',data:DIMS.map(d=>allAvg[d.id]!==null?+allAvg[d.id].toFixed(2):0),backgroundColor:DIMS.map(d=>d.color),borderRadius:6}]},
+    options:{indexAxis:'y',scales:{x:{min:0,max:5,ticks:{stepSize:1}},y:{ticks:{font:{size:11}}}},plugins:{legend:{display:false}}}
+  });
+
+  const REC={
+    Leadership:'Perkuat pelatihan kepemimpinan & kaderisasi yayasan. Terapkan program mentoring terencana dan evaluasi berkala bagi pengurus.',
+    Strategy:'Susun strategi jangka panjang dengan KPI terukur. Lakukan review strategi tiap semester dan sesuaikan dengan dinamika lokal.',
+    Operational:'Perbarui SOP operasional dan perkuat sistem budgeting yang transparan. Jadwalkan audit berkala untuk akuntabilitas.',
+    'Human Resource':'Tingkatkan program pelatihan dan remunerasi guru. Dorong sertifikasi nasional dan evaluasi dampak pelatihan secara rutin.',
+    Learning:'Perkuat kurikulum berbasis Christian worldview. Integrasikan teknologi pembelajaran dan tingkatkan kompetensi pedagogis guru.',
+    Loyalty:'Bangun program engagement guru–murid–orang tua yang berkelanjutan. Perkuat komunitas sekolah dan program alumni aktif.',
+    Performance:'Evaluasi strategi pemasaran untuk pertumbuhan siswa. Perkuat brand awareness lokal dan kelola kesehatan keuangan secara proaktif.',
+  };
+  const weakDims=[...dimsSorted].reverse().filter(d=>d.score<4.0);
+  const targets=weakDims.length?weakDims.slice(0,5):dimsSorted.slice(0,3);
+  document.getElementById('recList').innerHTML=targets.map((d,i)=>`<li><span class="rec-num">${i+1}</span><div><b>${d.name}</b> — Skor: ${fmt(d.score)}<br>${REC[d.name]||'Tingkatkan kualitas pada dimensi ini.'}</div></li>`).join('');
+}
+
+// ── Branch tab ────────────────────────────────────────────────────
+function renderBranchTab(){
+  const branch=document.getElementById('branchSelect').value;
+  if(!branch)return;
+  const rs=allResponses.filter(r=>r.branch===branch);
+  const q=PARTICIPANTS[branch];
+  const activeJabs=JABATAN_LIST.filter(j=>(q[j.key]||0)>0);
+  const totalExp=activeJabs.reduce((s,j)=>s+(q[j.key]||0),0);
+  if(!rs.length){document.getElementById('branchContent').innerHTML=`<div class="empty">Belum ada respons dari <b>${branch}</b>.</div>`;return;}
+  const av=avgDimArr(rs);
+  const ovr=av?overallScore(av):null;
+  const jabRows=activeJabs.map(j=>{
+    const jr=rs.filter(r=>r.jabatan_key===j.key);
+    const ja=jr.length?avgDimArr(jr):null;
+    return{j,jr,ja,jOvr:ja?overallScore(ja):null,quota:q[j.key]};
+  });
+  document.getElementById('branchContent').innerHTML=`
+    <div class="card">
+      <h3>📍 ${branch}</h3>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:8px">
+        <div><span style="font-size:.76em;color:var(--muted)">Total Respons</span><br><b style="font-size:1.5em;color:var(--primary)">${rs.length}</b>/${totalExp}</div>
+        <div><span style="font-size:.76em;color:var(--muted)">Overall</span><br><b style="font-size:1.5em;color:var(--ok)">${fmt(ovr)}</b> / 5.00</div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="card"><h3>🕸️ Radar – ${branch.replace('SKKK Cabang ','')}</h3><div class="chart-wrap"><canvas id="cRadarBranch"></canvas></div></div>
+      <div class="card"><h3>📊 Skor per Jabatan</h3><div class="chart-wrap"><canvas id="cBarBranch"></canvas></div></div>
+    </div>
+    <div class="card">
+      <h3>💼 Detail per Jabatan</h3>
+      <div style="overflow-x:auto"><table>
+        <tr><th>Jabatan</th><th>Isi</th>${DIMS.map(d=>`<th>${d.name}</th>`).join('')}<th>Overall</th></tr>
+        ${jabRows.map(row=>`<tr>
+          <td>${row.j.label}</td>
+          <td style="color:${row.jr.length>=row.quota?'var(--ok)':'var(--warn)'}">${row.jr.length}/${row.quota}</td>
+          ${DIMS.map(d=>{const s=row.ja?row.ja[d.id]:null;return`<td><span class="score-badge ${scoreCls(s)}">${fmt(s)}</span></td>`;}).join('')}
+          <td><b>${fmt(row.jOvr)}</b></td>
+        </tr>`).join('')}
+        <tr style="background:#f8fafc;font-weight:700"><td>RATA-RATA</td><td>${rs.length}/${totalExp}</td>
+          ${DIMS.map(d=>{const s=av?av[d.id]:null;return`<td><span class="score-badge ${scoreCls(s)}">${fmt(s)}</span></td>`;}).join('')}
+          <td><b>${fmt(ovr)}</b></td>
+        </tr>
+      </table></div>
+    </div>`;
+  setTimeout(()=>{
+    new Chart(document.getElementById('cRadarBranch'),{type:'radar',
+      data:{labels:DIMS.map(d=>d.name),datasets:[{label:branch.replace('SKKK Cabang ',''),data:DIMS.map(d=>av&&av[d.id]!==null?+av[d.id].toFixed(2):0),backgroundColor:'rgba(21,88,168,.15)',borderColor:'rgba(21,88,168,.9)',borderWidth:2,pointBackgroundColor:'rgba(21,88,168,.9)'}]},
+      options:{scales:{r:{min:0,max:5,ticks:{stepSize:1,font:{size:10}},pointLabels:{font:{size:10}}}},plugins:{legend:{display:false}}}
+    });
+    const jabWithData=jabRows.filter(r=>r.jOvr!==null);
+    new Chart(document.getElementById('cBarBranch'),{type:'bar',
+      data:{labels:jabWithData.map(r=>JAB_SHORT[r.j.key]),datasets:[{label:'Overall',data:jabWithData.map(r=>+r.jOvr.toFixed(2)),backgroundColor:['#1558a8','#7c3aed','#c2410c','#0f766e','#4338ca','#be185d'],borderRadius:6}]},
+      options:{scales:{y:{min:0,max:5}},plugins:{legend:{display:false}}}
+    });
+  },50);
+}
+
+// ── Jabatan tab ───────────────────────────────────────────────────
+function renderJabatanTab(){
+  const jabKey=document.getElementById('jabatanSelect').value;
+  if(!jabKey)return;
+  const jabLabel=JAB_LABEL[jabKey];
+  const rs=allResponses.filter(r=>r.jabatan_key===jabKey);
+  if(!rs.length){document.getElementById('jabatanContent').innerHTML=`<div class="empty">Belum ada respons dari jabatan <b>${jabLabel}</b>.</div>`;return;}
+  const av=avgDimArr(rs);
+  const ovr=av?overallScore(av):null;
+  const brRows=BRANCH_NAMES.filter(b=>(PARTICIPANTS[b][jabKey]||0)>0).map(b=>{
+    const br=rs.filter(r=>r.branch===b);
+    const ba=br.length?avgDimArr(br):null;
+    return{b,br,ba,bOvr:ba?overallScore(ba):null,quota:PARTICIPANTS[b][jabKey]||0};
+  }).sort((a,b_)=>(b_.bOvr||0)-(a.bOvr||0));
+  document.getElementById('jabatanContent').innerHTML=`
+    <div class="card">
+      <h3>💼 ${jabLabel}</h3>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:8px">
+        <div><span style="font-size:.76em;color:var(--muted)">Respons</span><br><b style="font-size:1.5em;color:var(--primary)">${rs.length}</b></div>
+        <div><span style="font-size:.76em;color:var(--muted)">Overall</span><br><b style="font-size:1.5em;color:var(--ok)">${fmt(ovr)}</b> / 5.00</div>
+        <div><span style="font-size:.76em;color:var(--muted)">Cabang Aktif</span><br><b style="font-size:1.5em;color:var(--warn)">${brRows.filter(r=>r.br.length>0).length}</b></div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="card"><h3>🕸️ Radar – ${jabLabel}</h3><div class="chart-wrap"><canvas id="cRadarJab"></canvas></div></div>
+      <div class="card"><h3>🏆 Top Cabang – ${jabLabel}</h3><div class="chart-wrap"><canvas id="cBarJab"></canvas></div></div>
+    </div>
+    <div class="card">
+      <h3>📊 Perbandingan Antar Cabang</h3>
+      <div style="overflow-x:auto"><table>
+        <tr><th>#</th><th>Cabang</th><th>Isi</th>${DIMS.map(d=>`<th>${d.name}</th>`).join('')}<th>Overall</th></tr>
+        ${brRows.map((row,i)=>`<tr>
+          <td class="rank-num">${i+1}</td>
+          <td>${row.b.replace('SKKK Cabang ','')}</td>
+          <td style="color:${row.br.length>=row.quota?'var(--ok)':'var(--warn)'}">${row.br.length}/${row.quota}</td>
+          ${DIMS.map(d=>{const s=row.ba?row.ba[d.id]:null;return`<td><span class="score-badge ${scoreCls(s)}">${fmt(s)}</span></td>`;}).join('')}
+          <td><b>${fmt(row.bOvr)}</b></td>
+        </tr>`).join('')}
+      </table></div>
+    </div>`;
+  setTimeout(()=>{
+    new Chart(document.getElementById('cRadarJab'),{type:'radar',
+      data:{labels:DIMS.map(d=>d.name),datasets:[{label:jabLabel,data:DIMS.map(d=>av&&av[d.id]!==null?+av[d.id].toFixed(2):0),backgroundColor:'rgba(124,58,237,.15)',borderColor:'rgba(124,58,237,.9)',borderWidth:2,pointBackgroundColor:'rgba(124,58,237,.9)'}]},
+      options:{scales:{r:{min:0,max:5,ticks:{stepSize:1,font:{size:10}},pointLabels:{font:{size:10}}}},plugins:{legend:{display:false}}}
+    });
+    const top8=brRows.filter(r=>r.bOvr!==null).slice(0,8);
+    new Chart(document.getElementById('cBarJab'),{type:'bar',
+      data:{labels:top8.map(r=>r.b.replace('SKKK Cabang ','')),datasets:[{label:'Skor',data:top8.map(r=>+r.bOvr.toFixed(2)),backgroundColor:top8.map((_,i)=>`hsl(${210+i*22},68%,52%)`),borderRadius:6}]},
+      options:{indexAxis:'y',scales:{x:{min:0,max:5}},plugins:{legend:{display:false}}}
+    });
+  },50);
+}
+
+// ── Ranking tab ───────────────────────────────────────────────────
+function renderRanking(){
+  const rows=BRANCH_NAMES.map(b=>{
+    const rs=allResponses.filter(r=>r.branch===b);
+    const av=rs.length?avgDimArr(rs):null;
+    const ovr=av?overallScore(av):null;
+    const exp=JAB_KEYS.reduce((s,k)=>s+(PARTICIPANTS[b][k]||0),0);
+    return{b,rs:rs.length,exp,av,ovr};
+  }).sort((a,b)=>{
+    if(a.ovr===null&&b.ovr===null)return 0;
+    if(a.ovr===null)return 1;if(b.ovr===null)return -1;
+    return b.ovr-a.ovr;
+  });
+  document.getElementById('rankingContent').innerHTML=`<div style="overflow-x:auto"><table>
+    <tr><th>#</th><th>Cabang</th><th>Respons</th>${DIMS.map(d=>`<th>${d.name}</th>`).join('')}<th>Overall ↓</th></tr>
+    ${rows.map((row,i)=>`<tr>
+      <td class="rank-num">${i+1}</td>
+      <td>${row.b.replace('SKKK Cabang ','')}</td>
+      <td style="color:${row.rs>=row.exp?'var(--ok)':row.rs>0?'var(--warn)':'var(--danger)'}">${row.rs}/${row.exp}</td>
+      ${DIMS.map(d=>{const s=row.av?row.av[d.id]:null;return`<td><span class="score-badge ${scoreCls(s)}">${fmt(s)}</span></td>`;}).join('')}
+      <td><span class="score-badge ${scoreCls(row.ovr)}">${fmt(row.ovr)}</span></td>
+    </tr>`).join('')}
+  </table></div>`;
+}
+
+// ── Heatmap tab ───────────────────────────────────────────────────
+function renderHeatmap(){
+  const rows=BRANCH_NAMES.map(b=>{
+    const rs=allResponses.filter(r=>r.branch===b);
+    const av=rs.length?avgDimArr(rs):null;
+    return{b,av,ovr:av?overallScore(av):null};
+  }).sort((a,b)=>(b.ovr||0)-(a.ovr||0));
+  document.getElementById('heatmapContent').innerHTML=`<table class="hm-table">
+    <tr><th class="hm-branch">Cabang</th>${DIMS.map(d=>`<th>${d.name}</th>`).join('')}<th>Overall</th></tr>
+    ${rows.map(row=>`<tr>
+      <td class="hm-branch">${row.b.replace('SKKK Cabang ','')}</td>
+      ${DIMS.map(d=>{const s=row.av?row.av[d.id]:null;return`<td style="background:${hmColor(s)};color:${hmText(s)}">${s!==null?s.toFixed(2):'–'}</td>`;}).join('')}
+      <td style="background:${hmColor(row.ovr)};color:${hmText(row.ovr)}"><b>${fmt(row.ovr)}</b></td>
+    </tr>`).join('')}
+  </table>`;
+}
+
+// ── Status tab ────────────────────────────────────────────────────
+function renderStatus(){
+  const cnt={};
+  BRANCH_NAMES.forEach(b=>{cnt[b]={};JAB_KEYS.forEach(k=>{cnt[b][k]=0;});});
+  allResponses.forEach(r=>{if(cnt[r.branch]&&r.jabatan_key)cnt[r.branch][r.jabatan_key]=(cnt[r.branch][r.jabatan_key]||0)+1;});
+  document.getElementById('statusContent').innerHTML=`<table>
+    <tr><th>Cabang</th>${JABATAN_LIST.map(j=>`<th>${JAB_SHORT[j.key]}</th>`).join('')}<th>Total</th></tr>
+    ${BRANCH_NAMES.sort().map(b=>{
+      const q=PARTICIPANTS[b];
+      const cells=JABATAN_LIST.map(j=>{
+        const exp=q[j.key]||0,fil=cnt[b][j.key]||0;
+        if(!exp)return`<td><span class="st-cell st-na">–</span></td>`;
+        const cls=fil>=exp?'st-done':fil>0?'st-partial':'st-empty';
+        return`<td><span class="st-cell ${cls}">${fil}/${exp}</span></td>`;
+      }).join('');
+      const tExp=JAB_KEYS.reduce((s,k)=>s+(q[k]||0),0);
+      const tFil=JAB_KEYS.reduce((s,k)=>s+(cnt[b][k]||0),0);
+      const tCls=tFil>=tExp?'st-done':tFil>0?'st-partial':'st-empty';
+      return`<tr><td><b>${b.replace('SKKK Cabang ','')}</b></td>${cells}<td><span class="st-cell ${tCls}">${tFil}/${tExp}</span></td></tr>`;
+    }).join('')}
+  </table>`;
+}
+
+// ── Export tab ────────────────────────────────────────────────────
+function renderExportInfo(){
+  document.getElementById('datasetInfo').innerHTML=`<table>
+    <tr><th>Metrik</th><th>Nilai</th></tr>
+    <tr><td>Total Respons</td><td><b>${allResponses.length}</b></td></tr>
+    <tr><td>Cabang Aktif</td><td><b>${new Set(allResponses.map(r=>r.branch)).size} / 29</b></td></tr>
+    <tr><td>Total Peserta Diharapkan</td><td><b>${BRANCH_NAMES.reduce((s,b)=>s+JAB_KEYS.reduce((ss,k)=>ss+(PARTICIPANTS[b][k]||0),0),0)}</b></td></tr>
+    <tr><td>Pertanyaan per Respons</td><td><b>51</b> (7 dimensi)</td></tr>
+  </table>`;
+}
+function exportAllCSV(){
+  if(!allResponses.length){alert('Belum ada data.');return;}
+  const hdr=['timestamp','branch','jabatan_key','jabatan_label','respondent',...ALL_Q_KEYS,'overall'];
+  const rws=allResponses.map(r=>{
+    const ds=dimScores(r);const ovr=overallScore(ds);
+    return[r.timestamp?new Date(r.timestamp).toLocaleString('id-ID'):'',r.branch||'',r.jabatan_key||'',r.jabatan_label||'',r.respondent||'',...ALL_Q_KEYS.map(k=>r[k]!==undefined?r[k]:''),ovr!==null?ovr.toFixed(3):''];
+  });
+  dlCSV('school-checkup-2026-semua-respons.csv',[hdr,...rws]);
+  document.getElementById('exportInfo').textContent=`✓ Mengunduh ${allResponses.length} respons...`;
+}
+function exportSummaryCSV(){
+  if(!allResponses.length){alert('Belum ada data.');return;}
+  const hdr=['Cabang','Respons','Expected',...DIMS.map(d=>d.name),'Overall'];
+  const rws=BRANCH_NAMES.map(b=>{
+    const rs=allResponses.filter(r=>r.branch===b);
+    const av=rs.length?avgDimArr(rs):null;
+    const ovr=av?overallScore(av):null;
+    const exp=JAB_KEYS.reduce((s,k)=>s+(PARTICIPANTS[b][k]||0),0);
+    return[b,rs.length,exp,...DIMS.map(d=>av&&av[d.id]!==null?av[d.id].toFixed(3):''),ovr!==null?ovr.toFixed(3):''];
+  });
+  dlCSV('school-checkup-2026-ringkasan-cabang.csv',[hdr,...rws]);
+}
+function dlCSV(name,rows){
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'}));
+  a.download=name;a.click();
+}
+</script>
+</body>
+</html>
